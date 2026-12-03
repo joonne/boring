@@ -789,6 +789,15 @@ fn get_include_path(config: &Config) -> Result<PathBuf, String> {
 }
 
 fn generate_bindings(config: &Config) -> Result<PathBuf, Box<dyn std::error::Error>> {
+    // Bindings generated beforehand for the target, where the build host has
+    // no libclang for bindgen (e.g. Sailfish OS SDK tooling).
+    println!("cargo:rerun-if-env-changed=BORING_BSSL_PREGENERATED_BINDINGS");
+    if let Some(pregenerated) = std::env::var_os("BORING_BSSL_PREGENERATED_BINDINGS") {
+        let bindings_path = config.out_dir.join("bindings.rs");
+        fs::copy(&pregenerated, &bindings_path)
+            .map_err(|e| format!("Couldn't copy pregenerated bindings: {e}"))?;
+        return Ok(bindings_path);
+    }
     let include_path = get_include_path(config)?;
 
     let target_rust_version = bindgen::RustTarget::stable(77, 0)
